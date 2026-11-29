@@ -49,7 +49,7 @@ async function notify(env, rec) {
 // search engines. Limited to once an hour so it cannot be abused.
 const INDEXNOW_KEY = "7f3c9a2e5b8d4f1a9c6e2b7d4a8f1c3e";
 async function indexnow(request, env) {
-  const last = parseInt(await env.SIGNUPS.get("stats:indexnow"), 10) || 0;
+  const last = parseInt(await env.SIGNUPS.get("stats:indexnow-ok"), 10) || 0;
   if (Date.now() - last < 3600e3) return new Response("Already sent in the last hour.", { status: 429 });
   const origin = new URL(request.url).origin;
   const xml = await (await env.ASSETS.fetch(new Request(origin + "/sitemap.xml"))).text();
@@ -61,7 +61,7 @@ async function indexnow(request, env) {
     out.push(`${new URL(ep).hostname}: ${r.status} ${(await r.text()).slice(0, 200)}`);
     if (r.ok) break;
   }
-  if (out.some(o => / 20[02] /.test(o))) await env.SIGNUPS.put("stats:indexnow", String(Date.now()));
+  if (out.some(o => / 20[02] /.test(o))) await env.SIGNUPS.put("stats:indexnow-ok", String(Date.now()));
   return new Response(`Sent ${urlList.length} URLs.\n` + out.join("\n"), { headers: { "cache-control": "no-store" } });
 }
 
