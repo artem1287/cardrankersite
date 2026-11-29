@@ -45,6 +45,21 @@ async function notify(env, rec) {
   } catch (e) {}
 }
 
+// IndexNow: visiting /api/indexnow sends every URL in sitemap.xml to Bing, Yandex and other IndexNow
+// search engines. Limited to once an hour so it cannot be abused.
+const INDEXNOW_KEY = "7f3c9a2e5b8d4f1a9c6e2b7d4a8f1c3e";
+async function indexnow(request, env) {
+  const last = parseInt(await env.SIGNUPS.get("stats:indexnow"), 10) || 0;
+  if (Date.now() - last < 3600e3) return new Response("Already sent in the last hour.", { status: 429 });
+  const origin = new URL(request.url).origin;
+  const xml = await (await env.ASSETS.fetch(new Request(origin + "/sitemap.xml"))).text();
+  const urlList = [...new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(u => u.endsWith(".html") || u.endsWith(".app/")))];
+  const res = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "content-type": "application/json; charset=utf-8" },
+    body: JSON.stringify({ host: new URL(origin).hostname, key: INDEXNOW_KEY, keyLocation: `${origin}/${INDEXNOW_KEY}.txt`, urlList }) });
+  await env.SIGNUPS.put("stats:indexnow", String(Date.now()));
+  return new Response(`IndexNow answered ${res.status} for ${urlList.length} URLs.`, { headers: { "cache-control": "no-store" } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -53,6 +68,7 @@ export default {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { allow: "POST" } });
       try { return await signup(request, env, ctx); } catch (e) { return new Response("Error", { status: 500 }); }
     }
+    if (url.pathname === "/api/indexnow") return indexnow(request, env);
     if (url.pathname === "/" || url.pathname === "") {
       url.pathname = "/index.html";
       return env.ASSETS.fetch(new Request(url, request));
