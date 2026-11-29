@@ -54,10 +54,15 @@ async function indexnow(request, env) {
   const origin = new URL(request.url).origin;
   const xml = await (await env.ASSETS.fetch(new Request(origin + "/sitemap.xml"))).text();
   const urlList = [...new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(u => u.endsWith(".html") || u.endsWith(".app/")))];
-  const res = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "content-type": "application/json; charset=utf-8" },
-    body: JSON.stringify({ host: new URL(origin).hostname, key: INDEXNOW_KEY, keyLocation: `${origin}/${INDEXNOW_KEY}.txt`, urlList }) });
-  await env.SIGNUPS.put("stats:indexnow", String(Date.now()));
-  return new Response(`IndexNow answered ${res.status} for ${urlList.length} URLs.`, { headers: { "cache-control": "no-store" } });
+  const body = JSON.stringify({ host: new URL(origin).hostname, key: INDEXNOW_KEY, keyLocation: `${origin}/${INDEXNOW_KEY}.txt`, urlList });
+  const out = [];
+  for (const ep of ["https://www.bing.com/indexnow", "https://yandex.com/indexnow", "https://api.indexnow.org/indexnow"]) {
+    const r = await fetch(ep, { method: "POST", headers: { "content-type": "application/json; charset=utf-8" }, body });
+    out.push(`${new URL(ep).hostname}: ${r.status} ${(await r.text()).slice(0, 200)}`);
+    if (r.ok) break;
+  }
+  if (out.some(o => / 20[02] /.test(o))) await env.SIGNUPS.put("stats:indexnow", String(Date.now()));
+  return new Response(`Sent ${urlList.length} URLs.\n` + out.join("\n"), { headers: { "cache-control": "no-store" } });
 }
 
 export default {
