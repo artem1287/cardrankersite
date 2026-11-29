@@ -38,4 +38,4 @@ Allow: /
 User-agent: YouBot
 Allow: /
 
-Sitemap: https://YOUR-DOMAIN.com/sitemap.xml
+Sitemap: https://cardranker.app/sitemap.xml

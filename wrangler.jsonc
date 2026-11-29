@@ -1,0 +1,15 @@
+{
+  // Cloudflare Workers config for cardranker.app. Workers Builds runs `npx wrangler deploy` on every push.
+  "name": "cardrankersite",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    // Serve pages at their exact .html address (the address Google indexes), with no redirects.
+    "html_handling": "none"
+  },
+  // Sign-ups are saved here. Wrangler creates this KV namespace on the first deploy.
+  "kv_namespaces": [{ "binding": "SIGNUPS" }],
+  "observability": { "enabled": true }
+}
